@@ -1,0 +1,27 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Credentials
+.env
+.env.*
+!.env.example
+profiles.yml
+*.pem
+*.p8
+*.key
+.streamlit/secrets.toml
+
+# Raw data
+data/raw/
+
+# dbt generated files
+target/
+dbt_packages/
+logs/
+
+# IDE and system files
+.vscode/
+.DS_Store
+Thumbs.db
