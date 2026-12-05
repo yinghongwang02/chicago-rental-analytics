@@ -1,0 +1,97 @@
+
+USE DATABASE DBT_DB;
+USE SCHEMA CHICAGO_RENTAL;
+
+
+-- 1. Verify total records and unique listing IDs
+
+SELECT
+    COUNT(*) AS TOTAL_RECORDS,
+    COUNT(DISTINCT RAW_DATA:id::VARCHAR)
+        AS UNIQUE_LISTING_IDS,
+    COUNT_IF(RAW_DATA:id IS NULL)
+        AS MISSING_LISTING_IDS
+FROM RAW_RENTAL_LISTINGS;
+
+
+-- 2. Inspect raw JSON records
+
+SELECT
+    RAW_ID,
+    RAW_DATA,
+    EXTRACTED_AT,
+    LOADED_AT
+FROM RAW_RENTAL_LISTINGS
+LIMIT 5;
+
+
+-- 3. Verify geographic coverage
+
+SELECT
+    RAW_DATA:city::VARCHAR AS CITY,
+    RAW_DATA:state::VARCHAR AS STATE,
+    RAW_DATA:status::VARCHAR AS STATUS,
+    COUNT(*) AS LISTING_COUNT
+FROM RAW_RENTAL_LISTINGS
+GROUP BY 1, 2, 3;
+
+
+-- 4. Verify ZIP code coverage
+
+SELECT
+    COUNT(DISTINCT RAW_DATA:zipCode::VARCHAR)
+        AS UNIQUE_ZIP_CODES
+FROM RAW_RENTAL_LISTINGS;
+
+
+-- 5. Verify rental price statistics
+
+SELECT
+    ROUND(AVG(RAW_DATA:price::FLOAT), 2)
+        AS AVG_RENT,
+    MEDIAN(RAW_DATA:price::FLOAT)
+        AS MEDIAN_RENT,
+    MIN(RAW_DATA:price::FLOAT)
+        AS MIN_RENT,
+    MAX(RAW_DATA:price::FLOAT)
+        AS MAX_RENT
+FROM RAW_RENTAL_LISTINGS;
+
+
+-- 6. Verify square footage missing values
+
+SELECT
+    COUNT(*) AS TOTAL_RECORDS,
+    COUNT_IF(
+        RAW_DATA:squareFootage IS NULL
+        OR IS_NULL_VALUE(RAW_DATA:squareFootage)
+    ) AS MISSING_SQFT,
+    COUNT_IF(
+        TRY_TO_DOUBLE(
+            RAW_DATA:squareFootage::VARCHAR
+        ) > 0
+    ) AS POSITIVE_SQFT
+FROM RAW_RENTAL_LISTINGS;
+
+
+-- 7. Verify extraction and loading timestamps
+
+SELECT
+    MIN(EXTRACTED_AT) AS EXTRACTION_TIME,
+    MIN(LOADED_AT) AS FIRST_LOADED_AT,
+    MAX(LOADED_AT) AS LAST_LOADED_AT
+FROM RAW_RENTAL_LISTINGS;
+
+
+-- 8. Inspect selected fields
+
+SELECT
+    RAW_DATA:id::VARCHAR AS LISTING_ID,
+    RAW_DATA:zipCode::VARCHAR AS ZIP_CODE,
+    RAW_DATA:price::FLOAT AS RENT,
+    RAW_DATA:bedrooms::FLOAT AS BEDROOMS,
+    RAW_DATA:bathrooms::FLOAT AS BATHROOMS,
+    RAW_DATA:squareFootage::FLOAT AS SQUARE_FOOTAGE,
+    RAW_DATA:propertyType::VARCHAR AS PROPERTY_TYPE
+FROM RAW_RENTAL_LISTINGS
+LIMIT 10;
