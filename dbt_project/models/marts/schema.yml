@@ -1,0 +1,106 @@
+version: 2
+
+models:
+  - name: fct_rental_listings
+    description: >
+      Analysis-ready rental listing fact table with one
+      row per listing. Contains cleaned rental prices,
+      property characteristics, geographic attributes,
+      and rent-per-square-foot metrics.
+
+    columns:
+      - name: listing_id
+        description: Unique identifier for each rental listing.
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_rental_listings')
+                field: listing_id
+
+      - name: zip_code
+        description: ZIP code associated with the rental property.
+        data_tests:
+          - not_null
+
+      - name: rent
+        description: Monthly asking rent in US dollars.
+        data_tests:
+          - not_null
+
+      - name: bedrooms
+        description: Number of bedrooms, including studio units.
+
+      - name: bathrooms
+        description: Cleaned number of bathrooms.
+
+      - name: square_footage
+        description: Cleaned property size in square feet.
+
+      - name: property_type
+        description: Residential property classification.
+        data_tests:
+          - not_null
+
+      - name: latitude
+        description: Geographic latitude of the rental property.
+
+      - name: longitude
+        description: Geographic longitude of the rental property.
+
+      - name: rent_per_sqft
+        description: >
+          Monthly asking rent divided by valid square
+          footage. NULL when square footage is unavailable
+          or excluded during data cleaning.
+
+  - name: mart_area_rent_summary
+    description: >
+      ZIP-code-level rental market summary containing
+      listing counts, average and median asking rents,
+      average rent per square foot, and square footage
+      coverage metrics.
+
+    columns:
+      - name: zip_code
+        description: Unique ZIP code for each aggregated area.
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('fct_rental_listings')
+                field: zip_code
+
+      - name: listing_count
+        description: Total number of rental listings in the ZIP code.
+        data_tests:
+          - not_null
+
+      - name: avg_rent
+        description: Average monthly asking rent in US dollars.
+        data_tests:
+          - not_null
+
+      - name: median_rent
+        description: Median monthly asking rent in US dollars.
+        data_tests:
+          - not_null
+
+      - name: avg_rent_per_sqft
+        description: >
+          Average monthly rent per square foot among
+          listings with valid square footage.
+
+      - name: rent_per_sqft_listing_count
+        description: Number of listings with valid rent per square foot.
+        data_tests:
+          - not_null
+
+      - name: sqft_coverage_pct
+        description: >
+          Percentage of rental listings with valid
+          rent-per-square-foot values.
+        data_tests:
+          - not_null

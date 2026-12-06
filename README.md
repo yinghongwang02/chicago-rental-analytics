@@ -6,17 +6,57 @@ This project explores the Chicago rental housing market
 through an end-to-end data pipeline and an interactive
 analytics dashboard.
 
+The project integrates rental listing data from an external
+API, cloud data warehousing, SQL-based data transformations,
+automated data quality testing, and interactive visualization.
+
+The goal is to better understand rental affordability,
+property characteristics, and geographic variation across
+Chicago.
+
+### Research Questions
+
+- Which ZIP codes have the highest and lowest rental prices?
+- How do rental prices vary by bedroom count and property type?
+- Which areas offer better value based on rent per square foot?
+- Are there noticeable geographic patterns in rental prices
+  across Chicago?
+
 ## Technology Stack
 
-- Python
-- RentCast API
-- Snowflake
-- dbt
-- Streamlit
+| Technology | Purpose |
+|---|---|
+| Python | API data extraction and data loading |
+| RentCast API | Rental listing data source |
+| Snowflake | Cloud data storage and SQL analytics |
+| dbt | Data transformation, testing, and documentation |
+| Streamlit | Interactive analytics dashboard (in development) |
+| Git and GitHub | Version control and project documentation |
 
 ## Data Pipeline
 
-RentCast API -> Python -> Snowflake -> dbt -> Streamlit
+```text
+RentCast API
+     |
+     v
+Python Data Extraction
+     |
+     v
+Snowflake Raw Data Storage
+     |
+     v
+dbt Data Transformation
+     |
+     v
+dbt Testing and Documentation
+     |
+     v
+Streamlit Interactive Dashboard
+```
+
+The pipeline separates data extraction, raw data storage,
+data transformation, data quality validation, and
+visualization into different layers.
 
 ## Data Extraction
 
@@ -31,6 +71,9 @@ Long-Term Rental Listings API using Python.
 - ZIP codes covered: 73
 - API requests for full extraction: 21
 - Duplicate listing IDs: 0
+
+The dataset represents a snapshot of active rental listings
+rather than a historical rental transaction dataset.
 
 ## Initial Data Quality Findings
 
@@ -47,21 +90,27 @@ Data cleaning and outlier handling are performed
 in the dbt transformation layer while preserving
 the original records in Snowflake.
 
-
 ## Snowflake Raw Data Storage
 
 The rental listing snapshot is loaded into Snowflake
 using the Snowflake Python Connector.
 
-Database: DBT_DB
-
-Schema: CHICAGO_RENTAL
-
-Raw table: RAW_RENTAL_LISTINGS
+- Database: `DBT_DB`
+- Schema: `CHICAGO_RENTAL`
+- Raw table: `RAW_RENTAL_LISTINGS`
 
 The raw table uses Snowflake's VARIANT data type
 to preserve the original JSON records, including
 nested fields.
+
+### Raw Table Structure
+
+| Column | Data Type | Description |
+|---|---|---|
+| RAW_ID | NUMBER | Snowflake-generated record identifier |
+| RAW_DATA | VARIANT | Original rental listing JSON |
+| EXTRACTED_AT | TIMESTAMP_TZ | API data extraction timestamp |
+| LOADED_AT | TIMESTAMP_LTZ | Snowflake data loading timestamp |
 
 The loading process uses a temporary table,
 batch uploads, JSON validation, and transactional
@@ -70,7 +119,6 @@ snapshot replacement.
 Data cleaning and transformations are performed
 in the dbt layer rather than during extraction
 or raw data loading.
-
 
 ### Snowflake Loading and Validation Results
 
@@ -112,6 +160,10 @@ All positive rental prices are retained because
 unusually high or low prices may represent genuine
 market observations.
 
+These cleaning thresholds are analytical assumptions
+based on the observed dataset rather than externally
+verified property characteristics.
+
 ## dbt Transformation Models
 
 The dbt transformation layer converts raw JSON records
@@ -147,7 +199,8 @@ and `ref()` functions.
 
 ### dbt Execution Results
 
-The following commands were executed successfully:
+The following commands were executed successfully
+from the `dbt_project/` directory:
 
 ```bash
 dbt debug --profiles-dir .
@@ -198,7 +251,152 @@ the listing-level fact table.
 
 ![Data Cleaning Validation](docs/screenshots/08_dbt_cleaning_validation.png)
 
-### Preliminary Market Findings
+## dbt Data Quality Testing
+
+Automated data quality tests were implemented to
+validate the raw source, staging model, fact model,
+and ZIP-code-level summary mart.
+
+The project contains 28 data tests, including
+24 generic dbt tests and 4 custom SQL tests.
+
+### Generic Data Tests
+
+The generic tests validate:
+
+- Uniqueness of record identifiers.
+- Non-null values in required fields.
+- Relationships between staging and fact tables.
+- Relationships between fact and mart tables.
+- Availability of key aggregated metrics.
+- Availability of extraction and loading timestamps.
+
+### Custom SQL Data Tests
+
+Four custom SQL tests were implemented to validate
+project-specific data quality rules.
+
+| Test | Purpose |
+|---|---|
+| `assert_valid_square_footage` | Ensures non-null square footage values are within the accepted range |
+| `assert_valid_bathrooms` | Ensures non-null bathroom counts are within the accepted range |
+| `assert_valid_rent_per_sqft` | Validates rent-per-square-foot calculations and associated data quality rules |
+| `assert_mart_counts_match_fact` | Ensures aggregated listing counts are consistent with the listing-level fact table |
+
+These tests help ensure that data cleaning rules
+are applied consistently and that downstream
+analytics use reliable data.
+
+### dbt Test Results
+
+The following command was executed:
+
+```bash
+dbt test --profiles-dir .
+```
+
+Test execution summary:
+
+| Metric | Result |
+|---|---:|
+| Generic data tests | 24 |
+| Custom SQL data tests | 4 |
+| Total data tests | 28 |
+| Passed | 28 |
+| Warnings | 0 |
+| Errors | 0 |
+| Skipped | 0 |
+| Pass rate | 100% |
+| Execution time | 7.63 seconds |
+
+All 28 data tests passed successfully.
+
+### dbt Build Results
+
+The complete dbt transformation and testing workflow
+was also executed using:
+
+```bash
+dbt build --profiles-dir .
+```
+
+The build command executes models and data tests
+according to their dependency relationships.
+
+| Metric | Result |
+|---|---:|
+| Table models | 3 |
+| Data tests | 28 |
+| Total executed resources | 31 |
+| Passed | 31 |
+| Warnings | 0 |
+| Errors | 0 |
+| Skipped | 0 |
+| Execution time | 9.14 seconds |
+
+All three table models and all 28 data tests
+completed successfully.
+
+These results confirm that the current rental listing
+snapshot can be transformed and validated through
+the complete dbt workflow.
+
+## dbt Documentation and Data Lineage
+
+dbt documentation was created to describe the
+data source, transformation models, key columns,
+and data quality tests.
+
+Documentation includes:
+
+- Raw data source descriptions.
+- Model descriptions and table granularity.
+- Key column definitions.
+- Data types and table metadata.
+- Data quality test definitions.
+- Model dependency relationships.
+
+The documentation was generated and served locally
+using the following commands:
+
+```bash
+dbt docs generate --profiles-dir .
+dbt docs serve --profiles-dir .
+```
+
+The generated documentation provides an interactive
+interface for exploring the Snowflake tables,
+model definitions, and transformation dependencies.
+
+### Data Lineage Graph
+
+The lineage graph illustrates how the original
+RentCast rental listing records are transformed
+into cleaned listing-level data and aggregated
+ZIP-code-level rental market metrics.
+
+It also displays the custom SQL tests associated
+with the fact and mart models.
+
+![dbt Lineage Graph](docs/screenshots/18_dbt_lineage_graph.png)
+
+### Documentation Results
+
+| Resource | Count |
+|---|---:|
+| Raw data sources | 1 |
+| Transformation models | 3 |
+| Generic data tests | 24 |
+| Custom SQL data tests | 4 |
+| Total data tests | 28 |
+| Exploratory SQL analyses | 1 |
+
+The generated dbt documentation and catalog files
+are excluded from version control because they
+can be regenerated locally using the documented
+commands.
+
+## Preliminary Market Findings
 
 Among ZIP codes with at least 20 active rental listings,
 the following areas had the highest and lowest median
@@ -219,6 +417,7 @@ the qualifying ZIP codes.
 
 These findings describe the current rental listing
 snapshot rather than actual signed lease prices.
+
 Differences in property types, bedroom counts,
 and property sizes may also contribute to the
 observed geographic variation.
@@ -226,26 +425,94 @@ observed geographic variation.
 Further exploration will be supported through
 the interactive Streamlit dashboard.
 
-### Validation Screenshots
+## Data Limitations
 
-Additional execution and validation evidence is available below:
+Several limitations should be considered when
+interpreting the analytical results.
 
-- [Snowflake Raw Table](docs/screenshots/01_snowflake_raw_table.png)
-- [Snowflake Loading Results](docs/screenshots/02_snowflake_load_success.png)
-- [Raw Data Validation](docs/screenshots/03_snowflake_validation.png)
-- [Sample Rental Records](docs/screenshots/04_snowflake_sample_records.png)
-- [dbt Execution Results](docs/screenshots/05_dbt_run_success.png)
-- [Snowflake dbt Tables](docs/screenshots/06_snowflake_dbt_tables.png)
-- [Model Row Counts](docs/screenshots/07_dbt_model_row_counts.png)
-- [Data Cleaning Validation](docs/screenshots/08_dbt_cleaning_validation.png)
-- [Area Summary Validation](docs/screenshots/09_area_rent_summary.png)
-- [Highest Rent ZIP Codes](docs/screenshots/10_top_rent_zip_codes.png)
-- [Lowest Rent ZIP Codes](docs/screenshots/11_bottom_rent_zip_codes.png)
+- The dataset represents a single snapshot of active
+  rental listings rather than historical rental trends.
+- Rental prices represent advertised asking rents
+  rather than actual signed lease prices.
+- The dataset may not include every available rental
+  property in Chicago.
+- Approximately 21.85% of listings do not have usable
+  square footage after data cleaning.
+- Rent-per-square-foot metrics are calculated only
+  for listings with usable square footage.
+- ZIP codes with relatively few listings may produce
+  less representative rental market statistics.
+- Differences in property characteristics may influence
+  comparisons between ZIP codes.
+- Data cleaning thresholds are based on analytical
+  assumptions and may exclude some genuine values.
 
-## Project Status
+For preliminary geographic comparisons, a minimum
+threshold of 20 listings per ZIP code is used to
+reduce the influence of small sample sizes.
 
-Work in progress.
+## Validation Screenshots
+
+Additional execution and validation evidence is
+available in the `docs/screenshots/` directory.
+
+### Snowflake Data Storage
+
+- [01 - Snowflake Raw Table](docs/screenshots/01_snowflake_raw_table.png)
+- [02 - Snowflake Loading Results](docs/screenshots/02_snowflake_load_success.png)
+- [03 - Raw Data Validation](docs/screenshots/03_snowflake_validation.png)
+- [04 - Sample Rental Records](docs/screenshots/04_snowflake_sample_records.png)
+
+### dbt Data Transformation
+
+- [05 - dbt Execution Results](docs/screenshots/05_dbt_run_success.png)
+- [06 - Snowflake dbt Tables](docs/screenshots/06_snowflake_dbt_tables.png)
+- [07 - Model Row Counts](docs/screenshots/07_dbt_model_row_counts.png)
+- [08 - Data Cleaning Validation](docs/screenshots/08_dbt_cleaning_validation.png)
+- [09 - Area Summary Validation](docs/screenshots/09_area_rent_summary.png)
+- [10 - Highest Rent ZIP Codes](docs/screenshots/10_top_rent_zip_codes.png)
+- [11 - Lowest Rent ZIP Codes](docs/screenshots/11_bottom_rent_zip_codes.png)
+
+### dbt Testing and Build
+
+- [12 - Custom SQL Test Results](docs/screenshots/12_dbt_custom_tests.png)
+- [13 - dbt Test Summary](docs/screenshots/13_dbt_test_success.png)
+- [14 - dbt Build Summary](docs/screenshots/14_dbt_build_success.png)
+
+### dbt Documentation
+
+- [15 - dbt Documentation Generation](docs/screenshots/15_dbt_docs_generate.png)
+- [16 - Fact Model Documentation](docs/screenshots/16_dbt_docs_fact_model.png)
+- [17 - Mart Model Documentation](docs/screenshots/17_dbt_docs_mart_model.png)
+- [18 - dbt Lineage Graph](docs/screenshots/18_dbt_lineage_graph.png)
+
+## Security and Version Control
+
+Sensitive credentials and locally generated files
+are excluded from Git version control.
+
+These include:
+
+- RentCast API credentials.
+- Snowflake authentication credentials.
+- RSA private keys.
+- Local environment configuration.
+- Raw rental listing data.
+- Local dbt connection profiles.
+- Generated dbt artifacts and execution logs.
+
+Configuration templates are provided through
+`.env.example` and `dbt_project/profiles.example.yml`.
+
+Users must provide their own credentials and
+appropriate Snowflake permissions to reproduce
+the pipeline.
+
+
+## Academic Information
 
 MLDS 430 Data Warehousing Final Project
-Northwestern University, Fall 2026.
 
+Northwestern University
+
+Fall 2026

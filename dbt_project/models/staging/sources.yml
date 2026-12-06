@@ -1,4 +1,3 @@
-
 version: 2
 
 sources:
@@ -20,12 +19,21 @@ sources:
         columns:
           - name: raw_id
             description: Snowflake-generated record identifier.
+            data_tests:
+              - unique
+              - not_null
 
           - name: raw_data
             description: Original rental listing JSON.
+            data_tests:
+              - not_null
 
           - name: extracted_at
             description: API data extraction timestamp.
+            data_tests:
+              - not_null
 
           - name: loaded_at
             description: Snowflake data loading timestamp.
+            data_tests:
+              - not_null
