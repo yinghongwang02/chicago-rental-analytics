@@ -1,0 +1,20 @@
+
+chicago_rental_analytics:
+  target: dev
+
+  outputs:
+    dev:
+      type: snowflake
+
+      account: "your_full_account_identifier"
+      user: IRISWANG
+
+      role: ACCOUNTADMIN
+      warehouse: COMPUTE_WH
+
+      database: DBT_DB
+      schema: CHICAGO_RENTAL
+
+      private_key_path: "D:/Northwestern/MLDS430/final_project/credentials/rsa_key.p8"
+
+      threads: 4

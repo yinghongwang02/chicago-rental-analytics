@@ -28,3 +28,10 @@ Thumbs.db
 
 # Snowflake credentials
 credentials/
+
+# dbt
+profiles.yml
+target/
+dbt_packages/
+logs/
+.user.yml

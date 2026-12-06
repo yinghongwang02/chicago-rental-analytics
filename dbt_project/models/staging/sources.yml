@@ -1,0 +1,31 @@
+
+version: 2
+
+sources:
+  - name: rentcast
+    database: DBT_DB
+    schema: CHICAGO_RENTAL
+
+    description: >
+      Raw rental listing data collected from the
+      RentCast Long-Term Rental Listings API.
+
+    tables:
+      - name: raw_rental_listings
+
+        description: >
+          Raw Chicago rental listing snapshot stored
+          as semi-structured JSON using Snowflake VARIANT.
+
+        columns:
+          - name: raw_id
+            description: Snowflake-generated record identifier.
+
+          - name: raw_data
+            description: Original rental listing JSON.
+
+          - name: extracted_at
+            description: API data extraction timestamp.
+
+          - name: loaded_at
+            description: Snowflake data loading timestamp.
