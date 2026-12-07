@@ -30,7 +30,8 @@ Chicago.
 | RentCast API | Rental listing data source |
 | Snowflake | Cloud data storage and SQL analytics |
 | dbt | Data transformation, testing, and documentation |
-| Streamlit | Interactive analytics dashboard (in development) |
+| Streamlit | Interactive analytics dashboard |
+| Plotly | Interactive charts and geographic visualization |
 | Git and GitHub | Version control and project documentation |
 
 ## Data Pipeline
@@ -396,7 +397,60 @@ are excluded from version control because they
 can be regenerated locally using the documented
 commands.
 
-## Preliminary Market Findings
+## Streamlit Interactive Dashboard
+
+The dashboard connects to Snowflake and uses the transformed rental data
+for interactive analysis. Global filters include ZIP code, property type,
+bedroom category, and monthly rent range. A reset button restores the
+full snapshot.
+
+![Dashboard Overview](docs/screenshots/20_streamlit_dashboard_overview.png)
+
+### Market Overview
+
+| Metric | Full Snapshot |
+|---|---:|
+| Total listings | 10,437 |
+| ZIP codes | 73 |
+| Average monthly asking rent | $2,488.69 |
+| Median monthly asking rent | $2,260.00 |
+| Average monthly rent per sqft | $3.17 |
+| Usable area records | 8,157 (78.15%) |
+
+### Interactive Visualizations
+
+| Component | Interactive Features |
+|---|---|
+| Rental Comparison by ZIP Code | Metric selection, highest/lowest ranking, number of ZIP codes, minimum contributing listings |
+| Rent vs. Square Footage | Color by property type or bedroom category, full or focused display range, hover and zoom |
+| Rental Distribution by Property Characteristics | Group by bedroom category or property type, select rent or rent per sqft, minimum listings, outlier display, summary table |
+| Geographic Rental Market Analysis | Metric selection, minimum contributing listings, map zoom and hover |
+
+![ZIP Code Comparison](docs/screenshots/22_streamlit_highest_rent_zip_codes.png)
+
+![Rent and Area Scatter Plot](docs/screenshots/26_streamlit_scatter_focused.png)
+
+The focused scatter view limits the displayed axes to the 95th percentile
+of each metric without removing eligible records from the chart data or KPI calculations.
+
+![Rental Distribution](docs/screenshots/28_streamlit_bedroom_distribution.png)
+
+![Geographic Analysis](docs/screenshots/31_streamlit_geographic_median_rent.png)
+
+Map marker sizes represent contributing listing counts, and colors represent
+the selected rental metric. Marker positions are median listing coordinates
+within each ZIP code, not official geographic centroids or individual addresses.
+
+### Dashboard Validation
+
+The dashboard was launched successfully with the Snowflake connection.
+Manual smoke tests confirmed combined filters, empty-result handling,
+and reset behavior. Filtering to ZIP code 60611 returned 494 listings,
+a median asking rent of $3,150, and 410 usable area records (83.00%).
+Resetting the filters restored 10,437 listings across 73 ZIP codes.
+Python compilation and dependency checks also completed successfully.
+
+## Market Findings
 
 Among ZIP codes with at least 20 active rental listings,
 the following areas had the highest and lowest median
@@ -422,8 +476,20 @@ Differences in property types, bedroom counts,
 and property sizes may also contribute to the
 observed geographic variation.
 
-Further exploration will be supported through
+Further exploration is supported through
 the interactive Streamlit dashboard.
+
+### Additional Dashboard Findings
+
+- Median monthly asking rents were $1,695 for studios, $2,300 for
+  one-bedroom listings, and $2,500 for two-bedroom listings.
+- Apartments had a median asking rent of $2,200, compared with $2,599
+  for condos in this snapshot.
+- The scatter plot suggests a positive association between property size
+  and asking rent, with substantial variation at similar sizes.
+- The geographic visualization shows relatively high asking rents in
+  several central and lakefront ZIP codes. These comparisons are descriptive
+  and do not control for property characteristics.
 
 ## Data Limitations
 
@@ -446,6 +512,10 @@ interpreting the analytical results.
   comparisons between ZIP codes.
 - Data cleaning thresholds are based on analytical
   assumptions and may exclude some genuine values.
+
+- Map positions summarize listing coordinates and do not represent ZIP code boundaries.
+- Rent-per-square-foot comparisons may be affected by missing area data and unusual values.
+- ZIP codes are used as geographic groupings rather than official neighborhood boundaries.
 
 For preliminary geographic comparisons, a minimum
 threshold of 20 listings per ZIP code is used to
@@ -485,6 +555,92 @@ available in the `docs/screenshots/` directory.
 - [16 - Fact Model Documentation](docs/screenshots/16_dbt_docs_fact_model.png)
 - [17 - Mart Model Documentation](docs/screenshots/17_dbt_docs_mart_model.png)
 - [18 - dbt Lineage Graph](docs/screenshots/18_dbt_lineage_graph.png)
+
+### Streamlit Dashboard
+
+- [19 - Data Loading](docs/screenshots/19_streamlit_data_loading.png)
+- [20 - Dashboard Overview](docs/screenshots/20_streamlit_dashboard_overview.png)
+- [21 - Filter Validation](docs/screenshots/21_streamlit_filter_validation.png)
+- [22 - Highest Rent Zip Codes](docs/screenshots/22_streamlit_highest_rent_zip_codes.png)
+- [23 - Lowest Rent Zip Codes](docs/screenshots/23_streamlit_lowest_rent_zip_codes.png)
+- [24 - Rent Per Sqft](docs/screenshots/24_streamlit_rent_per_sqft.png)
+- [25 - Rent Sqft Scatter](docs/screenshots/25_streamlit_rent_sqft_scatter.png)
+- [26 - Scatter Focused](docs/screenshots/26_streamlit_scatter_focused.png)
+- [27 - Scatter Filtered](docs/screenshots/27_streamlit_scatter_filtered.png)
+- [28 - Bedroom Distribution](docs/screenshots/28_streamlit_bedroom_distribution.png)
+- [29 - Property Type Distribution](docs/screenshots/29_streamlit_property_type_distribution.png)
+- [30 - Rent Per Sqft Distribution](docs/screenshots/30_streamlit_rent_per_sqft_distribution.png)
+- [31 - Geographic Median Rent](docs/screenshots/31_streamlit_geographic_median_rent.png)
+- [32 - Geographic Rent Per Sqft](docs/screenshots/32_streamlit_geographic_rent_per_sqft.png)
+- [33 - Geographic Filter Validation](docs/screenshots/33_streamlit_geographic_filter_validation.png)
+
+## Environment and Reproduction
+
+The project was developed on Windows using Python 3.13.5.
+The tested environment includes dbt-core 1.13.0b1, dbt-snowflake 1.12.6,
+Streamlit 1.68.0, Plotly 7.2.0, and pandas 3.1.2.
+
+From the repository root, create a virtual environment and install dependencies:
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+python -m pip check
+```
+
+Copy the configuration templates and populate them with your own credentials:
+
+```powershell
+Copy-Item .env.example .env
+Copy-Item dbt_project/profiles.example.yml dbt_project/profiles.yml
+```
+
+Execute `sql/setup_snowflake.sql` in Snowflake to prepare the required database objects.
+
+From the repository root, extract the rental listing data and load it into Snowflake:
+
+```powershell
+python scripts/extract_rentcast.py
+python scripts/load_snowflake.py
+```
+
+These scripts retrieve the RentCast rental listing snapshot and populate `DBT_DB.CHICAGO_RENTAL.RAW_RENTAL_LISTINGS`.
+
+API access, quota, Snowflake permissions, and authentication must be configured before running the pipeline. A new extraction may produce different results from the December 3, 2026 snapshot.
+
+API access, quota, Snowflake permissions, and authentication must be configured
+before running the pipeline. A new extraction may produce different results
+from the December 3, 2026 snapshot.
+
+Build and validate the transformation layer:
+
+```powershell
+Set-Location dbt_project
+dbt debug --profiles-dir .
+dbt build --profiles-dir .
+dbt docs generate --profiles-dir .
+Set-Location ..
+```
+
+Launch the dashboard from the repository root:
+
+```powershell
+python -m streamlit run dashboard/app.py
+```
+
+Open the local URL printed by Streamlit (normally `http://localhost:8501`).
+The dashboard requires access to the populated Snowflake tables.
+
+### Dashboard Source Files
+
+| File | Purpose |
+|---|---|
+| `dashboard/app.py` | Dashboard entry point, filters, KPIs, and visualization integration |
+| `dashboard/data_loader.py` | Snowflake data access |
+| `dashboard/property_analysis.py` | Property characteristic distribution analysis |
+| `dashboard/geographic_analysis.py` | Geographic rental market analysis |
+| `requirements.txt` | Python dependencies |
 
 ## Security and Version Control
 

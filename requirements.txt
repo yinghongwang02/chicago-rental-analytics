@@ -1,5 +1,10 @@
-requests
-pandas
-python-dotenv
-snowflake-connector-python[pandas]
-dbt-snowflake
+
+requests==2.34.2
+pandas==3.1.2
+python-dotenv==1.2.4
+snowflake-connector-python[pandas]==5.2.0
+dbt-core==1.13.0b1
+dbt-snowflake==1.12.6
+streamlit==1.68.0
+plotly==7.2.0
+pyarrow==26.0.1
