@@ -22,6 +22,8 @@ Chicago.
 - Are there noticeable geographic patterns in rental prices
   across Chicago?
 
+**Snapshot note:** The original analysis and demonstration video use the December 3, 2026 snapshot (10,437 listings). A subsequent Airflow refresh on December 7, 2026 produced 10,686 listings. Original analytical results are preserved below; the refresh is documented separately.
+
 ## Technology Stack
 
 | Technology | Purpose |
@@ -33,6 +35,8 @@ Chicago.
 | Streamlit | Interactive analytics dashboard |
 | Plotly | Interactive charts and geographic visualization |
 | Git and GitHub | Version control and project documentation |
+| Apache Airflow | Pipeline orchestration and scheduled refresh configuration |
+| Astro CLI and Docker | Local Airflow runtime |
 
 ## Data Pipeline
 
@@ -57,7 +61,7 @@ Streamlit Interactive Dashboard
 
 The pipeline separates data extraction, raw data storage,
 data transformation, data quality validation, and
-visualization into different layers.
+visualization into different layers. Airflow orchestrates extraction, loading, and dbt build; Streamlit reads the resulting Snowflake tables independently.
 
 ## Data Extraction
 
@@ -481,10 +485,7 @@ the interactive Streamlit dashboard.
 
 ### Additional Dashboard Findings
 
-- Median monthly asking rents were $1,695 for studios, $2,300 for
-  one-bedroom listings, and $2,500 for two-bedroom listings.
-- Apartments had a median asking rent of $2,200, compared with $2,599
-  for condos in this snapshot.
+- Bedroom and property-type distributions can be compared interactively using the dashboard box plots and summary tables.
 - The scatter plot suggests a positive association between property size
   and asking rent, with substantial variation at similar sizes.
 - The geographic visualization shows relatively high asking rents in
@@ -496,8 +497,7 @@ the interactive Streamlit dashboard.
 Several limitations should be considered when
 interpreting the analytical results.
 
-- The dataset represents a single snapshot of active
-  rental listings rather than historical rental trends.
+- Each extraction represents a snapshot of active rental listings. The two observed snapshots do not establish historical rental trends.
 - Rental prices represent advertised asking rents
   rather than actual signed lease prices.
 - The dataset may not include every available rental
@@ -520,6 +520,111 @@ interpreting the analytical results.
 For preliminary geographic comparisons, a minimum
 threshold of 20 listings per ZIP code is used to
 reduce the influence of small sample sizes.
+
+## Apache Airflow Orchestration (Bonus)
+
+### Pipeline Overview
+
+Apache Airflow orchestrates the existing Python extraction and loading scripts and the dbt transformation workflow in a local Astro CLI and Docker environment.
+
+```text
+extract_rentcast -> load_snowflake -> dbt_build
+```
+
+- `extract_rentcast`: Retrieves active Chicago rental listings from RentCast and writes raw JSON and extraction metadata.
+- `load_snowflake`: Validates the completed extraction and replaces the raw Snowflake snapshot.
+- `dbt_build`: Builds three table models and executes 28 data quality tests.
+
+Downstream tasks run only after their upstream task succeeds. Streamlit reads the refreshed Snowflake tables independently.
+
+![Airflow DAG Graph](docs/screenshots/35_airflow_dag_graph.png)
+
+### DAG Configuration
+
+| Configuration | Value |
+|---|---|
+| DAG ID | `chicago_rental_pipeline` |
+| Runtime | Astro Runtime 3.4-1 / Docker |
+| Schedule | `0 9 8 * *` |
+| Frequency | Monthly, on the 8th at 9:00 AM |
+| Time zone | America/Chicago |
+| Configured start date | January 8, 2027 |
+| Catchup | False |
+| Retries | 0 |
+| Maximum active runs | 1 |
+| Current status | Paused |
+
+The monthly schedule is configured to limit API usage. Confirm available quota before enabling the DAG; calendar-month scheduling does not guarantee alignment with the API quota reset. The DAG remains paused after a successful manual run. Automatic scheduled execution has not yet been tested, and the first scheduled run depends on Airflow's timetable. Local Docker services must remain running for scheduled execution.
+
+### Implementation and Reproduction
+
+```text
+airflow/
+├── dags/
+│   └── chicago_rental_pipeline_dag.py
+├── include/
+│   ├── dbt_profiles/
+│   │   └── profiles.yml
+│   └── run_pipeline_task.py
+├── docker-compose.override.yml
+├── Dockerfile
+├── packages.txt
+└── requirements.txt
+```
+
+The Docker Compose override mounts the local project into the Airflow containers at `/opt/rental_project`. The task runner loads the project-level `.env` and creates temporary RSA key copies with Linux file permissions of `600` for Snowflake and dbt tasks. Temporary credentials are removed when the task runner exits normally or handles a subprocess failure. The Airflow-specific dbt profile uses environment variable references rather than embedded credentials.
+
+Prerequisites: Docker Desktop, Astro CLI, configured RentCast and Snowflake credentials, the Snowflake objects described above, and sufficient API quota. Configure the project-level `.env` and RSA key before starting Airflow. The tested container used dbt Core 1.12.8 and dbt-snowflake 1.12.6. Git was added to `packages.txt` for future image builds; the successful run used the existing image without Git.
+
+From the repository root:
+
+```powershell
+cd airflow
+astro dev start
+```
+
+Open `http://localhost:8080/dags` and locate `chicago_rental_pipeline`. For a controlled manual refresh, keep the DAG paused while setting `schedule=None`, wait for the updated configuration to appear in the UI, unpause, and trigger once. After completion, pause the DAG before restoring the monthly schedule. Do not rerun extraction unnecessarily or trigger multiple runs. Restart Streamlit or clear its cached data to view the refreshed snapshot.
+
+### End-to-End Execution Results
+
+A manual DAG run started on December 7, 2026 at 10:54 PM Central Time (December 8 UTC).
+
+| Task | Result |
+|---|---|
+| `extract_rentcast` | Success |
+| `load_snowflake` | Success |
+| `dbt_build` | Success |
+| Overall DAG run | Success |
+
+The dbt task completed in approximately 18.6 seconds, with 3 table models and 28 data tests successfully executed (`PASS=31 WARN=0 ERROR=0 SKIP=0 TOTAL=31`).
+
+![Successful Airflow Tasks](docs/screenshots/37_airflow_task_success.png)
+
+![Airflow dbt Build Logs](docs/screenshots/38_airflow_dbt_build_logs.png)
+
+### Data Refresh Validation
+
+The Airflow extraction collected a new complete snapshot at 10:54:15 PM Central Time on December 7, 2026 (2026-12-08T04:54:15.462088+00:00 UTC).
+
+| Metric | December 3 Snapshot | December 7 Refresh |
+|---|---:|---:|
+| Total listings | 10,437 | 10,686 |
+| Unique listing IDs | 10,437 | 10,686 |
+| Duplicate listing IDs | 0 | 0 |
+| ZIP codes | 73 | 74 |
+| Average monthly asking rent | $2,488.69 | $2,480.21 |
+| Median monthly asking rent | $2,260 | $2,250 |
+| API requests | 21 | 22 |
+| Extraction complete | Yes | Yes |
+| dbt tests passed | 28/28 | 28/28 |
+
+The refreshed snapshot contains 249 additional listings (2.39% increase in snapshot size). Snowflake fact-table validation confirmed 10,686 unique listings across 74 ZIP codes. The Streamlit dashboard was also checked after refreshing its data. These differences demonstrate refresh capability, not a statistically established market trend.
+
+![Snowflake Refresh Validation](docs/screenshots/39_airflow_snowflake_refresh_validation.png)
+
+![Streamlit After Airflow Refresh](docs/screenshots/41_streamlit_after_airflow_refresh.png)
+
+The original December 3 analysis, screenshots, and submitted video remain unchanged. The December 7 snapshot demonstrates the additional orchestration and refresh capability.
 
 ## Validation Screenshots
 
@@ -574,6 +679,17 @@ available in the `docs/screenshots/` directory.
 - [32 - Geographic Rent Per Sqft](docs/screenshots/32_streamlit_geographic_rent_per_sqft.png)
 - [33 - Geographic Filter Validation](docs/screenshots/33_streamlit_geographic_filter_validation.png)
 
+### Airflow Orchestration
+
+- [34 - Airflow DAG Overview](docs/screenshots/34_airflow_dag_overview.png)
+- [35 - DAG Dependency Graph](docs/screenshots/35_airflow_dag_graph.png)
+- [36 - Successful Pipeline Run](docs/screenshots/36_airflow_pipeline_success.png)
+- [37 - Successful Tasks](docs/screenshots/37_airflow_task_success.png)
+- [38 - dbt Build Logs](docs/screenshots/38_airflow_dbt_build_logs.png)
+- [39 - Snowflake Refresh Validation](docs/screenshots/39_airflow_snowflake_refresh_validation.png)
+- [40 - Monthly Schedule Configuration](docs/screenshots/40_airflow_monthly_schedule.png)
+- [41 - Streamlit Refresh Validation](docs/screenshots/41_streamlit_after_airflow_refresh.png)
+
 ## Environment and Reproduction
 
 The project was developed on Windows using Python 3.13.5.
@@ -606,8 +722,6 @@ python scripts/load_snowflake.py
 ```
 
 These scripts retrieve the RentCast rental listing snapshot and populate `DBT_DB.CHICAGO_RENTAL.RAW_RENTAL_LISTINGS`.
-
-API access, quota, Snowflake permissions, and authentication must be configured before running the pipeline. A new extraction may produce different results from the December 3, 2026 snapshot.
 
 API access, quota, Snowflake permissions, and authentication must be configured
 before running the pipeline. A new extraction may produce different results
@@ -658,7 +772,7 @@ These include:
 - Generated dbt artifacts and execution logs.
 
 Configuration templates are provided through
-`.env.example` and `dbt_project/profiles.example.yml`.
+`.env.example` and `dbt_project/profiles.example.yml`. The Airflow-specific `airflow/include/dbt_profiles/profiles.yml` is an environment-variable-only configuration intended for version control. Actual credentials, raw snapshots and local backups must remain excluded. The local Docker bind mount provides containers access to the project files and should be used only in a trusted development environment.
 
 Users must provide their own credentials and
 appropriate Snowflake permissions to reproduce

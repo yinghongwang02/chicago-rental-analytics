@@ -52,3 +52,7 @@ airflow-scheduler.pid
 # Operating system files
 .DS_Store
 Thumbs.db
+# Airflow local generated files
+airflow/.astro/
+airflow/tests/dags/test_dag_example.py
+airflow/README.md

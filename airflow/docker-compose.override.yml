@@ -1,0 +1,13 @@
+services:
+  scheduler:
+    volumes:
+      - ../:/opt/rental_project
+  dag-processor:
+    volumes:
+      - ../:/opt/rental_project
+  api-server:
+    volumes:
+      - ../:/opt/rental_project
+  triggerer:
+    volumes:
+      - ../:/opt/rental_project
